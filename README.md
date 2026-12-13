@@ -1,12 +1,14 @@
 # DyPSI: Dynamic Physics Sensing via Joint Field and Sensor-Trajectory Generation
 
-**NeurIPS 2026**
+**NeurIPS 2026** | [[Paper (NeurIPS)](https://neurips.cc/virtual/2026/loc/sydney/poster/156053)] | [[PDF (OpenReview)](https://openreview.net/pdf?id=0nkbZpHfRk)] | [[arXiv](https://arxiv.org/abs/2611.06280)]
 
 Official PyTorch implementation of *"DyPSI: Dynamic Physics Sensing via Joint Field and Sensor-Trajectory Generation"*.
 
 DyPSI formulates dynamic physics sensing as **joint generative modeling of future physical fields and sensor trajectories conditioned on historical observations**:
 
 $$p\big(P_{t+1:T},\, s_{t+1:T} \,\big|\, H_t\big)$$
+
+![DyPSI overview](fig/intro.png)
 
 Instead of committing to a fixed sensor placement, DyPSI *generates* where sensors should move next — together with the field they are meant to observe.
 
@@ -21,6 +23,8 @@ DyPSI couples a shared continuous latent representation with a sequence-aware jo
 Theoretical support: **Proposition 1** (the EDM risk linearly controls sequence-aggregated A-optimality) and **Proposition 2** (the GP prior controls trajectory total variation, guaranteeing kinematic feasibility).
 
 Offline trajectory supervision is built with **Algorithm 2** (App. D): sequence-level optimization on top of any differentiable teacher reconstructor (PhySense by default), combining a reconstruction loss, a Matérn-3/2 GP temporal prior, and velocity/acceleration hinge constraints.
+
+![DyPSI method](fig/method.png)
 
 ## Repository structure
 
@@ -174,25 +178,6 @@ Relative L2 error of reconstruction from DyPSI-generated trajectories vs. PhySen
 
 On the car benchmark DyPSI outperforms PhySense-opt by **18.4% on average** across sensor budgets.
 
-## Method details
-
-### Sensor Position Fields (SPF)
-Each sensor location is encoded as an anisotropic Gaussian kernel on the domain (Eq. 7), turning a set of discrete coordinates into a continuous field that shares the same spatial discretization — and hence the same latent machinery — as the physical field. After sampling, sensor coordinates are recovered via top-k argmax on the generated SPF.
-
-### Shared Functional Tucker latent space
-A SIREN coordinate MLP provides spatial basis functions shared by the physical field and the SPF. A field snapshot is compressed to a small core tensor by projecting onto these bases (Functional Tucker decomposition); the two modalities' cores are concatenated along the channel mode to form the joint latent variable (Eq. 8–9). The diffusion model operates entirely on these compact cores, never in pixel space.
-
-### Matérn-3/2 GP correlated noise
-Instead of i.i.d. Gaussian noise, the diffusion process adds noise drawn from a Gaussian process with a Matérn-3/2 temporal kernel (Eq. 10–11). This couples the noise levels across time steps, making the denoiser sequence-aware and — per Proposition 2 — controlling the total variation of generated trajectories so they remain kinematically feasible.
-
-### Soft-anchored conditional sampling
-Inference uses a 50-step second-order Heun sampler. The observed prefix (K_obs frames encoded into cores) is softly anchored at every step: generated prefix cores are pulled toward the observations with a weight α that is linearly annealed to zero over sampling (Eq. 12), giving strict consistency early and generative freedom late.
-
-### 3D unstructured meshes (car aerodynamics)
-The car benchmark lives on a 95,428-vertex surface mesh. The surface-mesh embedding is precomputed via the signed-distance projection of the original ShapeNet vertices onto a regular 3D grid (paper App. C.2), so both modalities factorize into **4-mode Functional Tucker cores** `(R1, R2, R3, R4)` (phy `[24, 24, 24, 16]`, sen `[8, 24, 24, 16]` in `configs/car_aerodynamics.yaml`) handled by `Tensor_inr_4D` / `FTMTrainer` with 4-entry ranks.
-
-*Release implementation note:* the joint denoiser remains the 2D `Spatial_temporal_UNet`. The third spatial rank mode is folded into the channel axis by `dypsi.models.wrappers.FoldSpatialModeUNet` — `(B, T, C, R2, R3, R4) → (B, T, C·R4, R2, R3)` and unfolded after denoising. With the car ranks this gives a square 24×24 latent grid (`img_resolution = R2 = 24`, compatible with `channel_mult: [1, 2, 4, 4]` → 24→12→6→3, `attn_resolutions: [12, 6]`) and `in_channels = (24+8)·16 = 512` (computed automatically by the training/sampling scripts). Enable it with `diffusion.unet.fold_spatial_modes: true` in the config; decoding at inference uses the `Tensor_inr_4D` sampling mode over a 3D `grid_shape`.
-
 ## Acknowledgments
 
 - Code adapted from [SDIFT](https://github.com/OceanSTARLab/SDIFT) (Chen et al., 2025, arXiv:2505.09284) — FTM, U-Net and EDM components.
@@ -204,11 +189,11 @@ The car benchmark lives on a 95,428-vertex surface mesh. The surface-mesh embedd
 ## Citation
 
 ```bibtex
-@article{dypsi2026,
-  title   = {DyPSI: Dynamic Physics Sensing via Joint Field and Sensor-Trajectory Generation},
-  author  = {Anonymous},
-  journal = {Advances in Neural Information Processing Systems (NeurIPS)},
-  year    = {2026}
+@inproceedings{zhang2026dypsi,
+  title     = {DyPSI: Dynamic Physics Sensing via Joint Field and Sensor-Trajectory Generation},
+  author    = {Zhang, Yizhou and Chen, Panqi and Cheng, Lei and Zhang, Ting and Li, Jianlong and Shi, Jianfeng and Fang, Shikai},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2026}
 }
 ```
 

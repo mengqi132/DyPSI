@@ -15,9 +15,9 @@ env/
 # Jupyter
 .ipynb_checkpoints/
 
-# Data (raw data must be obtained from the original sources)
-data/
-!data/.gitkeep
+# Data (raw data must be obtained from the original sources; root-level only)
+/data/
+!/data/.gitkeep
 
 # Experiment outputs
 checkpoints/
